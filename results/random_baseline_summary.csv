@@ -1,0 +1,4 @@
+map_id,map_name,episodes,success_rate,average_reward,average_steps,average_energy_used,average_invalid_moves,total_traps
+1,Easy,500,0.4,-108.59,24.69,14.27,10.42,154
+2,Medium,500,0.0,-95.49,19.09,11.07,8.02,117
+3,Hard,500,0.0,-144.09,28.95,12.06,16.89,36
