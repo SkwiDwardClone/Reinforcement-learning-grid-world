@@ -33,9 +33,10 @@ Data oddania & 18.11.2026 \\
 
 Projekt dotyczy problemu nawigacji agenta w dyskretnym środowisku typu Grid World, przedstawionym jako dwuwymiarowa plansza podzielona na jednakowe pola. Agent rozpoczyna działanie w wyznaczonym polu startowym i ma za zadanie dotrzeć do pola docelowego. Przejście pomiędzy sąsiednimi polami wymaga wykonania jednej z dostępnych akcji ruchu.
 
-Środowisko zawierać będzie statyczne przeszkody, których agent nie może przekraczać, pola niebezpieczne (pułapki) oraz pola umożliwiające odzyskanie części energii. Agent dysponuje ograniczonym zasobem energii, który zmniejsza się podczas poruszania. Wejście na pole regenerujące zwiększa poziom energii, z uwzględnieniem ustalonego limitu maksymalnego. Wyczerpanie energii uniemożliwia kontynuowanie epizodu.
+Środowisko zawiera statyczne przeszkody, których agent nie może przekraczać, pola niebezpieczne (pułapki) oraz pola umożliwiające odzyskanie części energii. Agent dysponuje ograniczonym zasobem energii, który zmniejsza się podczas wykonywania poprawnych ruchów. Wejście na pole regenerujące zwiększa poziom energii o ustaloną wartość, z uwzględnieniem maksymalnego limitu. Wyczerpanie energii powoduje zakończenie epizodu.
 
-Problem polega zatem nie tylko na znalezieniu krótkiej drogi do celu, lecz także na takim planowaniu kolejnych ruchów, aby agent nie utracił energii przed osiągnięciem celu i unikał niebezpiecznych pól. W pierwszej wersji projektu rozważane będzie środowisko o znanej, dyskretnej strukturze, a poziom trudności będzie zmieniany poprzez przygotowanie różnych map.
+Problem polega nie tylko na znalezieniu krótkiej drogi do celu, lecz także na takim planowaniu kolejnych ruchów, aby agent nie utracił energii przed osiągnięciem celu i unikał niebezpiecznych pól. W ramach implementacji przygotowano trzy statyczne mapy o wymiarach $7 \times 7$, różniące się rozmieszczeniem przeszkód, pułapek i pól regenerujących oraz poziomem trudności.
+
 
 \subsection{Cel agenta}
 
@@ -87,7 +88,7 @@ Energia $e$ & Aktualny poziom energii agenta, ograniczony wartością maksymaln�
 \end{tabular}
 \end{center}
 
-Stan można zapisać jako $s_t=(x_t,y_t,e_t)$. Poziom energii będzie reprezentowany dyskretnie, co umożliwi zastosowanie tablicowej wersji algorytmu Q-learning. W przypadku zmiany mapy agent będzie trenowany i testowany z uwzględnieniem konfiguracji danej mapy.
+Stan można zapisać jako $s_t=(x_t,y_t,e_t)$. Poziom energii będzie reprezentowany dyskretnie, co umożliwi zastosowanie tablicowej wersji algorytmu Q-learning. Każda mapa posiada osobną tablicę Q, a agent jest trenowany i testowany niezależnie dla każdej konfiguracji środowiska.
 
 \subsection{Akcje}
 
@@ -122,7 +123,7 @@ r_t =
 
 Nagroda za osiągnięcie celu jest wysoka, aby jednoznacznie premiować zakończenie zadania sukcesem. Kara za wejście na pułapkę oraz wyczerpanie energii ma zniechęcać do działań prowadzących do porażki. Niewielka kara za każdy zwykły krok zachęca do znajdowania krótszych tras i ogranicza niepotrzebne poruszanie się. Kara za niedozwolony ruch ma skłaniać agenta do uwzględniania granic planszy i położenia przeszkód.
 
-Pola regenerujące energię zwiększają poziom energii o ustaloną wartość, nie przekraczając maksymalnego poziomu energii. W podstawowym wariancie samo uzupełnienie energii nie będzie powodowało dodatkowej nagrody, aby agent nie był zachęcany do wielokrotnego odwiedzania takich pól wyłącznie w celu zdobywania punktów. Wartości nagród są wstępne i mogą zostać skorygowane po przeprowadzeniu pierwszych testów środowiska.
+Pola regenerujące energię zwiększają poziom energii o ustaloną wartość, nie przekraczając maksymalnego poziomu energii. W podstawowym wariancie samo uzupełnienie energii nie będzie powodowało dodatkowej nagrody, aby agent nie był zachęcany do wielokrotnego odwiedzania takich pól wyłącznie w celu zdobywania punktów. W implementacji zastosowano przedstawione wartości nagród: $+100$ za osiągnięcie celu, $-30$ za wejście na pułapkę, $-50$ za wyczerpanie energii, $-5$ za niedozwolony ruch oraz $-1$ za zwykły krok. Wejście na pole regenerujące nie powoduje przyznania dodatkowej nagrody.
 
 \subsection{Warunki zakończenia epizodu}
 
@@ -149,5 +150,306 @@ W pierwszej wersji projektu przyjęte zostaną następujące założenia:
     \item w pierwszej wersji nie będą uwzględniane inni agenci ani nieprzewidywalne zdarzenia losowe.
 \end{itemize}
 
-Projekt będzie ograniczony do symulowanego środowiska, bez wykorzystania fizycznego robota. Planowane jest przygotowanie kilku map o różnym poziomie trudności. Wstępna formalizacja może zostać doprecyzowana po implementacji i testach, w szczególności w zakresie parametrów energii oraz wartości funkcji nagrody.
+Projekt jest ograniczony do symulowanego środowiska, bez wykorzystania fizycznego robota. W implementacji przygotowano trzy mapy o różnym poziomie trudności. Parametry energii oraz wartości funkcji nagrody zostały ustalone i wykorzystane we wszystkich przeprowadzonych eksperymentach.
+
+\section{Implementacja środowiska i agenta}
+
+\subsection{Struktura środowiska}
+
+Środowisko zostało zaimplementowane w języku Python jako deterministyczna symulacja Grid World. Każda plansza ma wymiary $7 \times 7$ pól. Pole startowe znajduje się w pozycji $(0,0)$, natomiast pole docelowe w pozycji $(6,6)$.
+
+W projekcie przygotowano trzy statyczne mapy o różnym poziomie trudności:
+\begin{itemize}
+    \item mapa 1 (Easy) -- podstawowy wariant środowiska;
+    \item mapa 2 (Medium) -- wariant o zmienionym rozmieszczeniu przeszkód, pułapek i pól regenerujących;
+    \item mapa 3 (Hard) -- wariant o bardziej wymagającym układzie planszy.
+\end{itemize}
+
+Każda mapa zawiera następujące elementy:
+\begin{itemize}
+    \item przeszkody blokujące możliwość przejścia;
+    \item pola niebezpieczne (pułapki);
+    \item pola regenerujące energię;
+    \item pole startowe i pole docelowe.
+\end{itemize}
+
+Maksymalny poziom energii agenta wynosi 12 jednostek. Każdy poprawny ruch zmniejsza poziom energii o jedną jednostkę. Wejście na pole regenerujące zwiększa energię o 5 jednostek, jednak jej poziom nie może przekroczyć wartości maksymalnej. Niepoprawny ruch, na przykład próba wejścia na przeszkodę lub poza granice planszy, nie powoduje zużycia energii.
+
+Środowisko ogranicza długość pojedynczego epizodu do 100 kroków. Wszystkie trzy mapy korzystają z tych samych podstawowych zasad działania, natomiast różnią się rozmieszczeniem elementów planszy.
+
+\subsection{Konfiguracja map}
+
+Wszystkie mapy mają wymiary $7 \times 7$, wspólne pole startowe $(0,0)$ oraz wspólne pole docelowe $(6,6)$. Różnice pomiędzy nimi wynikają z rozmieszczenia przeszkód, pułapek i pól regenerujących.
+
+\textbf{Mapa 1 -- Easy}
+
+\begin{center}
+\begin{tabular}{p{0.25\textwidth}p{0.65\textwidth}}
+\toprule
+Element & Pozycje $(x,y)$ \\
+\midrule
+Start & $(0,0)$ \\
+Cel & $(6,6)$ \\
+Przeszkody & $(1,1), (1,2), (3,1), (3,2), (5,4), (2,5)$ \\
+Pułapki & $(2,2), (4,3), (5,5)$ \\
+Pola regenerujące & $(2,0), (4,2), (4,5)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Mapa 2 -- Medium}
+
+\begin{center}
+\begin{tabular}{p{0.25\textwidth}p{0.65\textwidth}}
+\toprule
+Element & Pozycje $(x,y)$ \\
+\midrule
+Start & $(0,0)$ \\
+Cel & $(6,6)$ \\
+Przeszkody & $(0,2), (0,5), (1,3), (2,0), (2,3), (2,6), (4,1), (5,5), (5,6), (6,1)$ \\
+Pułapki & $(0,4), (1,5), (3,2), (5,3)$ \\
+Pola regenerujące & $(1,4), (3,4), (6,3)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Mapa 3 -- Hard}
+
+\begin{center}
+\begin{tabular}{p{0.25\textwidth}p{0.65\textwidth}}
+\toprule
+Element & Pozycje $(x,y)$ \\
+\midrule
+Start & $(0,0)$ \\
+Cel & $(6,6)$ \\
+Przeszkody & $(0,1), (0,2), (0,5), (1,1), (1,4), (2,2), (3,1), (3,4), (3,5), (4,3), (5,1), (5,2), (5,6), (6,4)$ \\
+Pułapki & $(0,6), (1,2), (1,6), (6,1)$ \\
+Pola regenerujące & $(1,5), (2,4), (6,0)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Współrzędne są zapisane w postaci $(x,y)$, gdzie $x$ oznacza pozycję poziomą, a $y$ pozycję pionową. Konfiguracje map są przechowywane w kodzie środowiska i wybierane za pomocą identyfikatora mapy.
+
+\subsection{Implementacja funkcji przejścia}
+
+Główna logika środowiska została zaimplementowana w metodzie \texttt{step(action)}. Metoda przyjmuje akcję agenta i zwraca:
+\begin{itemize}
+    \item nowy stan środowiska;
+    \item otrzymaną nagrodę;
+    \item informację o zakończeniu epizodu;
+    \item dodatkowe informacje dotyczące przebiegu przejścia.
+\end{itemize}
+
+W przypadku próby wejścia poza granice planszy lub na pole zajmowane przez przeszkodę agent pozostaje na dotychczasowej pozycji i otrzymuje karę $-5$. Taka próba nie powoduje zużycia energii, ale jest zaliczana jako wykonany krok.
+
+Poprawny ruch powoduje zmniejszenie energii o jedną jednostkę. Następnie środowisko sprawdza, czy agent wszedł na pole pułapki, osiągnął cel lub wyczerpał energię. Te warunki kończące epizod mają pierwszeństwo przed regeneracją energii.
+
+Jeżeli żaden warunek kończący nie wystąpi, a agent znajduje się na polu regenerującym, jego energia zostaje zwiększona o 5 jednostek, z uwzględnieniem maksymalnego limitu.
+
+\subsection{Implementacja agentów}
+
+W projekcie zaimplementowano dwóch agentów: agenta losowego (Random Agent) oraz agenta wykorzystującego algorytm Q-learning.
+
+Random Agent pełni funkcję rozwiązania bazowego. W każdym kroku wybiera jedną z czterech dostępnych akcji z jednakowym prawdopodobieństwem. Nie wykorzystuje wcześniejszych doświadczeń i nie aktualizuje żadnej strategii działania.
+
+Drugi agent wykorzystuje tablicowy algorytm Q-learning. Dla każdego stanu przechowywane są wartości odpowiadające czterem możliwym akcjom. Agent wybiera działanie na podstawie tych wartości, a następnie aktualizuje je po otrzymaniu nagrody i obserwacji nowego stanu.
+
+W procesie uczenia zastosowano strategię $\epsilon$-greedy. Z prawdopodobieństwem $\epsilon$ agent wybiera akcję losową w celu eksploracji środowiska, natomiast w pozostałych przypadkach wybiera akcję o najwyższej aktualnej wartości Q.
+
+Dla każdej mapy przeprowadzono oddzielny proces treningowy. Oznacza to, że każda mapa posiada własną tablicę Q, zapisywaną w osobnym pliku. Dzięki temu agent uczy się strategii odpowiedniej dla konkretnego rozmieszczenia przeszkód, pułapek i pól regenerujących.
+
+\subsection{Aktualizacja wartości Q}
+
+Wartości w tablicy Q są aktualizowane zgodnie z regułą Q-learning:
+
+\[
+Q(s,a) \leftarrow Q(s,a) +
+\alpha \left[
+r + \gamma \max_{a'} Q(s',a') - Q(s,a)
+\right]
+\]
+
+gdzie:
+\begin{itemize}
+    \item $s$ -- aktualny stan;
+    \item $a$ -- wykonana akcja;
+    \item $r$ -- otrzymana nagroda;
+    \item $s'$ -- nowy stan;
+    \item $\alpha$ -- współczynnik uczenia;
+    \item $\gamma$ -- współczynnik dyskontowania przyszłych nagród.
+\end{itemize}
+
+W przypadku zakończenia epizodu wartość docelowa aktualizacji jest równa otrzymanej nagrodzie, bez uwzględniania przyszłych stanów.
+
+\subsection{Parametry algorytmu}
+
+We wszystkich eksperymentach treningowych zastosowano takie same parametry algorytmu:
+
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Parametr & Wartość \\
+\midrule
+Współczynnik uczenia $\alpha$ & 0.1 \\
+Współczynnik dyskontowania $\gamma$ & 0.95 \\
+Początkowa wartość $\epsilon$ & 1.0 \\
+Minimalna wartość $\epsilon$ & 0.05 \\
+Współczynnik zmniejszania $\epsilon$ & 0.999 \\
+Liczba epizodów treningowych na mapę & 5000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Wartość $\epsilon$ jest stopniowo zmniejszana po każdym epizodzie, aż osiągnie ustalony minimalny poziom. Pozwala to na intensywną eksplorację środowiska na początku uczenia oraz częstsze wykorzystywanie poznanej strategii w późniejszym etapie.
+
+\subsection{Organizacja eksperymentów i zapisywanie wyników}
+
+Kod projektu podzielono na moduły odpowiedzialne za środowisko, agentów, trening oraz ewaluację. Trening i testowanie można uruchamiać dla wybranej mapy za pomocą jej identyfikatora.
+
+Wyniki eksperymentów są zapisywane w plikach CSV, natomiast wyuczone tablice Q są przechowywane w plikach JSON. Dla każdej mapy tworzony jest osobny katalog wyników, co pozwala niezależnie analizować przebieg treningu i rezultaty ewaluacji.
+
+Dodatkowy skrypt ewaluacyjny umożliwia przeprowadzenie testów agenta losowego na wszystkich trzech mapach i zapisanie zbiorczego zestawienia wyników.
+
+\section{Plan i wyniki eksperymentów}
+
+\subsection{Cel eksperymentów}
+
+Celem eksperymentów było sprawdzenie skuteczności algorytmu Q-learning w zadaniu nawigacji w środowisku Grid World z ograniczonym zasobem energii. Wyniki agenta uczącego się porównano z wynikami agenta losowego (Random Agent), który pełni funkcję rozwiązania bazowego.
+
+Badania przeprowadzono na trzech mapach o różnym poziomie trudności. Eksperymenty miały na celu ocenę:
+\begin{itemize}
+    \item skuteczności osiągania pola docelowego;
+    \item średniej sumy nagród uzyskiwanych w epizodzie;
+    \item średniej liczby kroków potrzebnych do zakończenia epizodu;
+    \item średniego zużycia energii;
+    \item różnic w skuteczności działania agentów na poszczególnych mapach.
+\end{itemize}
+
+\subsection{Plan i konfiguracja eksperymentów}
+
+Dla każdej z trzech map przeprowadzono osobny trening agenta Q-learning obejmujący 5000 epizodów. W trakcie treningu agent korzystał ze strategii $\epsilon$-greedy, a wartość $\epsilon$ była stopniowo zmniejszana.
+
+Po zakończeniu treningu przeprowadzono osobną ewaluację wyuczonego agenta, obejmującą 500 epizodów na każdej mapie. W trakcie ewaluacji agent wykorzystywał wyuczoną tablicę Q bez dalszego eksplorowania środowiska.
+
+Dla porównania przeprowadzono również testy agenta losowego. Random Agent został uruchomiony na 500 epizodach dla każdej z trzech map. W ten sposób uzyskano łącznie 1500 epizodów testowych dla agenta bazowego.
+
+Wszystkie eksperymenty przeprowadzono przy zachowaniu tych samych zasad działania środowiska. Każdy agent był testowany oddzielnie na każdej mapie.
+
+\subsection{Wyniki treningu Q-learning}
+
+Proces uczenia trwał 5000 epizodów dla każdej mapy. Poniższa tabela przedstawia skuteczność oraz średnią nagrodę uzyskaną w ostatnich 100 epizodach treningowych.
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Mapa & Skuteczność (\%) & Średnia nagroda \\
+\midrule
+Easy & 99.0 & 85.89 \\
+Medium & 75.0 & 53.15 \\
+Hard & 85.0 & 52.75 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Wyniki wskazują, że agent nauczył się skutecznej strategii na wszystkich trzech mapach, jednak przebieg treningu różnił się w zależności od konfiguracji środowiska.
+
+Najwyższą skuteczność w ostatnich 100 epizodach uzyskano na mapie Easy -- 99\%. Na mapie Medium skuteczność wyniosła 75\%, natomiast na mapie Hard -- 85\%.
+
+Warto zauważyć, że skuteczność w ostatnich epizodach treningowych nie zmniejszała się w sposób ściśle monotoniczny wraz z poziomem trudności mapy. Wynik zależy również od przebiegu eksploracji i procesu uczenia.
+
+\subsection{Wyniki ewaluacji agenta Q-learning}
+
+Po zakończeniu treningu każdy agent został poddany ewaluacji obejmującej 500 epizodów. W trakcie testów agent korzystał z wyuczonej strategii, bez dalszej eksploracji.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Metryka & Easy & Medium & Hard \\
+\midrule
+Liczba epizodów & 500 & 500 & 500 \\
+Skuteczność (\%) & 100.0 & 100.0 & 100.0 \\
+Średnia nagroda & 89.00 & 87.00 & 79.00 \\
+Średnia liczba kroków & 12.00 & 14.00 & 22.00 \\
+Średnie zużycie energii & 12.00 & 14.00 & 22.00 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Agent Q-learning osiągnął cel we wszystkich 500 epizodach ewaluacyjnych na każdej z trzech map. Oznacza to łącznie 1500 udanych epizodów testowych.
+
+Średnia liczba kroków wyniosła 12 na mapie Easy, 14 na mapie Medium oraz 22 na mapie Hard. Wraz ze wzrostem złożoności układu planszy agent potrzebował większej liczby ruchów do osiągnięcia celu.
+
+Średnia nagroda była najwyższa na mapie Easy i wyniosła 89.00. Na mapie Medium uzyskano 87.00, a na mapie Hard -- 79.00. Różnice te są związane przede wszystkim z długością tras potrzebnych do osiągnięcia celu, ponieważ każdy poprawny ruch wiąże się z kosztem nagrody równym $-1$.
+
+Warto zauważyć, że na mapach Medium i Hard agent wykorzystał pola regenerujące energię, co umożliwiło mu pokonanie tras dłuższych niż początkowy zapas 12 jednostek energii.
+
+\subsection{Wyniki ewaluacji agenta losowego}
+
+Agent losowy został przetestowany na 500 epizodach dla każdej mapy. W każdym kroku wybierał jedną z czterech akcji z jednakowym prawdopodobieństwem, bez wykorzystywania wcześniejszych doświadczeń.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Metryka & Easy & Medium & Hard \\
+\midrule
+Liczba epizodów & 500 & 500 & 500 \\
+Skuteczność (\%) & 0.4 & 0.0 & 0.0 \\
+Średnia nagroda & -108.59 & -95.49 & -144.09 \\
+Średnia liczba kroków & 24.69 & 19.09 & 28.95 \\
+Średnie zużycie energii & 14.27 & 11.07 & 12.06 \\
+Średnia liczba niedozwolonych ruchów & 10.42 & 8.02 & 16.89 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Agent losowy osiągnął cel tylko w 2 z 500 epizodów na mapie Easy, co odpowiada skuteczności 0.4\%. Na mapach Medium i Hard nie osiągnął celu w żadnym epizodzie.
+
+Wysoka liczba niedozwolonych ruchów wskazuje, że losowy wybór akcji często prowadził do prób przejścia przez przeszkody lub poza granice planszy. Agent nie potrafił również konsekwentnie unikać pułapek ani planować trasy z uwzględnieniem ograniczonego zasobu energii.
+
+\subsection{Porównanie agentów}
+
+Poniższa tabela zestawia wyniki ewaluacji agenta Q-learning i agenta losowego na wszystkich trzech mapach.
+
+\begin{center}
+\begin{tabular}{llrr}
+\toprule
+Mapa & Metryka & Random Agent & Q-learning \\
+\midrule
+Easy & Skuteczność (\%) & 0.4 & 100.0 \\
+     & Średnia nagroda & -108.59 & 89.00 \\
+     & Średnia liczba kroków & 24.69 & 12.00 \\
+\midrule
+Medium & Skuteczność (\%) & 0.0 & 100.0 \\
+       & Średnia nagroda & -95.49 & 87.00 \\
+       & Średnia liczba kroków & 19.09 & 14.00 \\
+\midrule
+Hard & Skuteczność (\%) & 0.0 & 100.0 \\
+     & Średnia nagroda & -144.09 & 79.00 \\
+     & Średnia liczba kroków & 28.95 & 22.00 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Wyniki pokazują wyraźną przewagę agenta Q-learning nad agentem losowym na wszystkich badanych mapach. Agent uczący się osiągnął skuteczność 100\% w każdej ewaluacji, podczas gdy agent losowy uzyskał jedynie 0.4\% na mapie Easy i 0\% na pozostałych mapach.
+
+Różnica jest widoczna również w średniej sumie nagród. Q-learning uzyskał dodatnie wartości średniej nagrody na wszystkich mapach, natomiast Random Agent osiągnął wartości ujemne. Oznacza to, że wyuczona strategia pozwalała skuteczniej unikać niekorzystnych działań i osiągać cel.
+
+Agent Q-learning potrzebował również mniejszej liczby kroków. Na mapie Easy średnia długość epizodu była mniejsza niż w przypadku agenta losowego o około 51.4\%. Na mapie Medium różnica wyniosła około 26.7\%, a na mapie Hard około 24.0\%.
+
+\subsection{Interpretacja wyników}
+
+Przeprowadzone eksperymenty potwierdziły, że tablicowy algorytm Q-learning umożliwił agentowi wypracowanie skutecznej strategii nawigacji w badanym środowisku Grid World.
+
+Najważniejszym wynikiem jest osiągnięcie 100\% skuteczności w osobnej ewaluacji na każdej z trzech map. Oznacza to, że agent nauczył się strategii pozwalającej dotrzeć do celu mimo obecności przeszkód, pułapek oraz ograniczonego zasobu energii.
+
+W porównaniu z agentem losowym Q-learning uzyskał znacznie wyższe nagrody i wymagał mniejszej liczby kroków. Random Agent nie posiada mechanizmu uczenia się na podstawie wcześniejszych doświadczeń, dlatego jego decyzje nie tworzą spójnej strategii prowadzącej do celu.
+
+Wyniki wskazują również na różnice pomiędzy mapami. Na mapie Hard agent potrzebował średnio 22 kroków, podczas gdy na mapie Easy wystarczyło 12 kroków. Potwierdza to, że rozmieszczenie przeszkód, pułapek i pól regenerujących wpływa na trudność zadania.
+
+Należy jednak pamiętać, że każda mapa była trenowana i testowana oddzielnie. Uzyskane wyniki nie dowodzą zatem, że agent wytrenowany na jednej mapie potrafi bez dodatkowego treningu skutecznie działać na nieznanej mapie. Eksperymenty pokazują skuteczność algorytmu w trzech przygotowanych konfiguracjach środowiska.
+
+Podsumowując, Q-learning okazał się znacznie skuteczniejszy od losowej strategii bazowej we wszystkich przeprowadzonych eksperymentach.
+
+
 \end{document}
